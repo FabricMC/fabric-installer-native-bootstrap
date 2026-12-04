@@ -1,19 +1,9 @@
 #include "Logger.h"
-#include <sstream>
 
-namespace {
-    std::wofstream openLogFile(ISystemHelper& systemHelper) {
-		std::wstringstream fileNameBuf;
-		fileNameBuf << systemHelper.getTempDir() << L"/fabric-installer-" << systemHelper.getEpochTime() << L".log";
-        return std::wofstream(fileNameBuf.str());
-	}
-}
+#include <format>
 
-Logger::Logger(ISystemHelper& systemHelper) : file_(openLogFile(systemHelper))
+Logger::Logger(ISystemHelper& systemHelper)
+	: file_(systemHelper.getTempDir() /
+		std::format(L"fabric-installer-{}.log", systemHelper.getEpochTime()))
 {
-}
-
-Logger::~Logger()
-{
-	file_.close();
 }

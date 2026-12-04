@@ -1,6 +1,7 @@
 #pragma once
 
-#include <memory>
+#include <filesystem>
+#include <generator>
 
 #include "ISystemHelper.h"
 #include "Logger.h"
@@ -13,14 +14,14 @@ public:
 	void launch();
 
 private:
-	bool launchMinecraftLauncher();
-	bool launchSystemJava();
+	std::generator<std::filesystem::path> findJavaCandidates();
 
-	bool attemptLaunch(const std::wstring& path, bool checkExists);
+	bool attemptLaunch(const std::filesystem::path& path);
+
+	std::generator<std::filesystem::path> getMinecraftJavaPaths(
+		std::filesystem::path launcherDirectory, Architecture::Value hostArch);
 
 	void showErrorMessage();
-
-	const std::vector<std::wstring> getMinecraftJavaPaths(const Architecture::Value& hostArch);
 
 private:
 	ISystemHelper& systemHelper;
