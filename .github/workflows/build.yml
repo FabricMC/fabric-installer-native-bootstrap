@@ -4,18 +4,21 @@ jobs:
   build:
     strategy:
       matrix:
-        platform: [ x64, Win32, ARM64 ]
+        platform: [ x64, ARM64 ]
         configuration: [ Release, Debug ]
-    runs-on: windows-2022
+        include:
+          - platform: x64
+            runner: windows-2025
+          - platform: ARM64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
-      - uses: microsoft/setup-msbuild@v2
-        with:
-          msbuild-architecture: x64
-      - run: msbuild.exe fabric-installer-native-bootstrap.sln /property:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }}
+      - run: cmake -S . -B build/${{ matrix.platform }} -G "Visual Studio 18 2026" -A ${{ matrix.platform }}
+      - run: cmake --build build/${{ matrix.platform }} --config ${{ matrix.configuration }}
       - uses: actions/upload-artifact@v6
         with:
           name: Artifacts ${{ matrix.platform }} ${{ matrix.configuration }}
           path: |
-            ${{ matrix.platform }}/${{ matrix.configuration }}/fabric-installer-native-bootstrap.exe
-            ${{ matrix.platform }}/${{ matrix.configuration }}/fabric-installer-native-bootstrap.pdb
+            build/${{ matrix.platform }}/${{ matrix.configuration }}/fabric-installer-native-bootstrap.exe
+            build/${{ matrix.platform }}/${{ matrix.configuration }}/fabric-installer-native-bootstrap.pdb
