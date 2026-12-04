@@ -1,16 +1,19 @@
 #include "Bootstrap.h"
 #include "ErrorDialog.h"
 
-#include <vector>
-#include <sstream>
 #include <array>
+#include <format>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <utility>
 
 namespace {
 	
-	constexpr LPCWSTR MC_LAUNCH_REG_PATH = LR"(SOFTWARE\Mojang\InstalledProducts\Minecraft Launcher)";
-	constexpr LPCWSTR MC_LAUNCH_REG_KEY = L"InstallLocation";
+	constexpr std::wstring_view MC_LAUNCH_REG_PATH = LR"(SOFTWARE\Mojang\InstalledProducts\Minecraft Launcher)";
+	constexpr std::wstring_view MC_LAUNCH_REG_KEY = L"InstallLocation";
 
-	constexpr LPCWSTR UWP_PATH = LR"(\Packages\Microsoft.4297127D64EC6_8wekyb3d8bbwe\LocalCache\Local\)";
+	constexpr std::wstring_view UWP_PACKAGE_NAME = L"Microsoft.4297127D64EC6_8wekyb3d8bbwe";
 
 	// Find these here: https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json
 	constexpr std::array<std::wstring_view, 6> JAVA_NAMES = {
@@ -21,31 +24,39 @@ namespace {
 		L"java-runtime-alpha", // Java 16
 		L"jre-legacy", // Java 8
 	};
+
+	constexpr std::span<const std::wstring_view> getJavaRuntimeOrder(Architecture::Value hostArch) {
+		static constexpr std::array<std::wstring_view, 3> arm64Order = {L"windows-arm64", L"windows-x64", L"windows-x86"};
+		static constexpr std::array<std::wstring_view, 2> x64Order = {L"windows-x64", L"windows-x86"};
+
+		switch (hostArch) {
+		case Architecture::X64:
+			return x64Order;
+		case Architecture::ARM64:
+		case Architecture::UNKNOWN:
+		default:
+			return arm64Order;
+		}
+	}
 }
 
 Bootstrap::Bootstrap(ISystemHelper& systemHelper, Logger& logger) : systemHelper(systemHelper), logger(logger) {}
 
 void Bootstrap::launch() {
-	bool launched;
-
-	launched = launchMinecraftLauncher();
-
-	if (!launched) {
-		launched = launchSystemJava();
+	for (const auto& candidate : findJavaCandidates()) {
+		if (attemptLaunch(candidate)) {
+			return;
+		}
 	}
 
-	if (!launched) {
-		showErrorMessage();
-	}
+	showErrorMessage();
 }
 
-bool Bootstrap::launchMinecraftLauncher() {
+std::generator<std::filesystem::path> Bootstrap::findJavaCandidates() {
 	const Architecture::Value hostArch = systemHelper.getHostArchitecture();
 	logger.log(L"Host architecture: " + Architecture::AsString(hostArch));
 
-	const auto javaPaths = getMinecraftJavaPaths(hostArch);
-
-	std::wstring installPath = {};
+	std::filesystem::path installPath;
 	if (auto minecraftLauncherPath = systemHelper.getRegValue(HKEY_CURRENT_USER, MC_LAUNCH_REG_PATH, MC_LAUNCH_REG_KEY); minecraftLauncherPath) {
 		// This is weird, on my tests machine the reg key value is just "C:\Program Files (x86)\"
 		installPath = minecraftLauncherPath.value();
@@ -56,60 +67,70 @@ bool Bootstrap::launchMinecraftLauncher() {
 	}
 	
 	if (!installPath.empty()) {
-		if (!installPath.ends_with(LR"(Minecraft Launcher\)")) {
-			installPath = installPath + LR"(Minecraft Launcher\)";
+		if (!installPath.has_filename()) {
+			installPath = installPath.parent_path();
+		}
+		if (installPath.filename() != L"Minecraft Launcher") {
+			installPath /= L"Minecraft Launcher";
 		}
 
-		logger.log(L"Minecraft launcher installation path: " + installPath);
+		logger.log(L"Minecraft launcher installation path: " + installPath.native());
 
-		for (const auto& path : javaPaths) {
-			const std::wstring fullPath = installPath + path;
-			if (attemptLaunch(fullPath, true)) {
-				return true;
-			}
-		}
+		co_yield std::ranges::elements_of{getMinecraftJavaPaths(installPath, hostArch)};
 	}
 
 	// Check %LOCALAPPDATA% for the UWP installer
 	if (auto localAppData = systemHelper.getEnvVar(L"LOCALAPPDATA"); localAppData) {
-		std::wstring launcherPath = localAppData.value() + UWP_PATH;
+		const auto launcherPath = std::filesystem::path{*localAppData}
+			/ L"Packages" / UWP_PACKAGE_NAME / L"LocalCache" / L"Local";
 
 		if (systemHelper.dirExists(launcherPath)) {
-			for (const auto& path : javaPaths) {
-				if (attemptLaunch(launcherPath + path, true)) {
-					return true;
-				}
-			}
+			co_yield std::ranges::elements_of{getMinecraftJavaPaths(launcherPath, hostArch)};
 		}
 		else { 
-			logger.log(L"Did not find Minecraft UWP at " + launcherPath);
+			logger.log(L"Did not find Minecraft UWP at " + launcherPath.native());
 		}
 	}
 	else {
-		// Something has gone really wrong :)
-		throw std::runtime_error("Failed to get LOCALAPPDATA env var!");
+		logger.log(L"LOCALAPPDATA is unavailable. Skipping the Store launcher lookup.");
 	}
 
 	logger.log(L"Failed to launch using Java from the Minecraft Launcher");
 
-	return false;
-}
-
-bool Bootstrap::launchSystemJava() {
 	// Check %JAVA_HOME% for system java
 	if (auto javaHome = systemHelper.getEnvVar(L"JAVA_HOME"); javaHome) {
 		logger.log(L"JAVA_HOME = " + javaHome.value());
-		std::wstring path = javaHome.value() + LR"(bin\javaw.exe)";
-		if (attemptLaunch(path, true)) {
-			return true;
-		}
+		co_yield std::filesystem::path{*javaHome} / L"bin" / L"javaw.exe";
 	}
 	else {
 		logger.log("Could not find JAVA_HOME env var");
 	}
 
 	logger.log("Trying Java from the system path");
-	return attemptLaunch(L"javaw.exe", false);
+	if (auto searchPath = systemHelper.getEnvVar(L"PATH")) {
+		for (const auto entry : *searchPath | std::views::split(L';')) {
+			std::wstring_view directory{entry.begin(), entry.end()};
+			if (directory.size() >= 2 && directory.front() == L'"' && directory.back() == L'"') {
+				directory.remove_prefix(1);
+				directory.remove_suffix(1);
+			}
+
+			if (const std::filesystem::path path{directory}; path.is_absolute()) {
+				co_yield path / L"javaw.exe";
+			}
+		}
+	}
+}
+
+std::generator<std::filesystem::path> Bootstrap::getMinecraftJavaPaths(
+	std::filesystem::path launcherDirectory, Architecture::Value hostArch) {
+	for (const auto javaName : getJavaRuntimeOrder(hostArch)) {
+		for (const auto& name : JAVA_NAMES) {
+			auto path = launcherDirectory / L"runtime" / name / javaName / name / L"bin" / L"javaw.exe";
+			logger.log(L"Adding possible java path: " + path.native());
+			co_yield std::move(path);
+		}
+	}
 }
 
 void Bootstrap::showErrorMessage() {
@@ -117,74 +138,35 @@ void Bootstrap::showErrorMessage() {
 	ErrorDialog::showErrorDialog();
 }
 
-bool Bootstrap::attemptLaunch(const std::wstring& path, bool checkExists) {
-	if (checkExists) {
-		if (!systemHelper.fileExists(path)) {
-			logger.log(L"Java path (" + path + L") does not exist");
-			return false;
-		}
+bool Bootstrap::attemptLaunch(const std::filesystem::path& candidatePath) {
+	const auto& path = candidatePath.native();
+	if (!systemHelper.fileExists(candidatePath)) {
+		logger.log(L"Java path (" + path + L") does not exist");
+		return false;
 	}
 
 	logger.log(L"Testing for valid java at (" + path + L")");
-	DWORD exit = systemHelper.createProcess({ path, L"-version" });
-	if (exit != 0) {
-		logger.log(L"Java at (" + path + L") returned an exit code of: " + std::to_wstring(exit));
+	const auto probe = systemHelper.createProcess(candidatePath, {L"-version"});
+	if (!probe) {
+		logger.log(std::format(L"Failed to run Java at {} (Windows error {})", path, probe.error().value()));
+		return false;
+	}
+	if (*probe != 0) {
+		logger.log(std::format(L"Java at {} returned exit code {}", path, *probe));
 		return false;
 	}
 
 	logger.log(L"Found valid Java path (" + path + L")");
 
-	exit = systemHelper.createProcess({ path, L"-jar", systemHelper.getBootstrapFilename(), L"-fabricInstallerBootstrap", L"true" });
-	if (exit != 0) {
-		// The installer returned a none 0 exit code, meaning that most likely the installer crashed.
-		logger.log(L"Installer failed or crashed, exit code: " + std::to_wstring(exit));
-		throw std::runtime_error("Installer returned a none 0 exit code: " + exit);
+	const auto bootstrapPath = systemHelper.getBootstrapPath();
+	const auto installer = systemHelper.createProcess(
+		candidatePath, {L"-jar", bootstrapPath.native(), L"-fabricInstallerBootstrap", L"true"});
+	if (!installer) {
+		throw std::system_error(installer.error(), "Failed to run the Fabric Installer");
+	}
+	if (*installer != 0) {
+		throw std::runtime_error(std::format("Installer returned exit code {}", *installer));
 	}
 
 	return true;
-}
-
-// Return all of the possible java paths, starting with the newest on the host platform, down to the oldest on the none host platforms.
-const std::vector<std::wstring> Bootstrap::getMinecraftJavaPaths(const Architecture::Value& hostArch) {
-	std::vector<std::wstring> paths;
-
-	for (const Architecture::Value& arch : Architecture::VALUES) {
-		if (arch == Architecture::UNKNOWN) {
-			continue;
-		}
-
-		if (arch < hostArch) {
-			// Skip arches that the host does not support.
-			// E.g: On x64 there is no need to go looking for arm64 JDKs as its never going to run.
-			logger.log(L"Arch not supported: " + Architecture::AsString(arch));
-			continue;
-		}
-
-		std::wstring javaName;
-
-		switch (arch) {
-		case Architecture::X64:
-			javaName = L"windows-x64";
-			break;
-		case Architecture::ARM64:
-			javaName = L"windows-arm64";
-			break;
-		case Architecture::X86:
-			javaName = L"windows-x86";
-			break;
-		default:
-			continue;
-		}
-
-		for (const auto& name : JAVA_NAMES) {
-			std::wstringstream buffer;
-			// runtime\java-runtime-gamma\windows-x64\java-runtime-gamma\bin\javaw.exe
-			buffer << LR"(runtime\)" << name << LR"(\)" << javaName << LR"(\)" << name << LR"(\bin\javaw.exe)";
-			paths.push_back(buffer.str());
-
-			logger.log(L"Adding possible java path: " + buffer.str());
-		}
-	}
-
-	return paths;
 }

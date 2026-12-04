@@ -7,7 +7,6 @@ class Logger
 {
 public:
 	Logger(ISystemHelper& systemHelper);
-	~Logger();
 
 	template<class T>
 	void log(const T& line) {
