@@ -8,12 +8,11 @@
 !.gitignore
 !*.cpp
 !*.h
-!*.sln
-!*.vcxproj
-!*.filters
 !*.ico
 !*.rc
 !*.manifest
 
+!CMakeLists.txt
 !LICENSE
+!README.md
 !build.gradle

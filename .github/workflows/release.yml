@@ -2,23 +2,21 @@ name: Release
 on: [workflow_dispatch] # Manual trigger
 jobs:
   build:
-    runs-on: windows-2022
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v6
-      - uses: microsoft/setup-msbuild@v2
-        with:
-          msbuild-architecture: x64
       - uses: actions/setup-java@v5
         with:
           distribution: 'microsoft'
           java-version: '25'
-      - run: msbuild.exe fabric-installer-native-bootstrap.sln /property:Configuration=Release /p:Platform=Win32
+      - run: cmake -S . -B build/x64 -G "Visual Studio 18 2026" -A x64
+      - run: cmake --build build/x64 --config Release
       - uses: actions/upload-artifact@v6
         with:
-          name: Artifacts Win32
+          name: Artifacts x64
           path: |
-            Win32/Release/fabric-installer-native-bootstrap.exe
-            Win32/Release/fabric-installer-native-bootstrap.pdb
+            build/x64/Release/fabric-installer-native-bootstrap.exe
+            build/x64/Release/fabric-installer-native-bootstrap.pdb
       - run: gradle publish --stacktrace
         env:
           MAVEN_URL: ${{ secrets.MAVEN_URL }}
