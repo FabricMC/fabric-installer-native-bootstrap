@@ -73,9 +73,18 @@ http::WinHttpRequest::WinHttpRequest(const HttpClient::RequestOptions& options, 
 		throwWindowsError("WinHttpOpenRequest");
 	}
 
-	setOption(request_.get(), WINHTTP_OPTION_AUTOLOGON_POLICY, WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH,
-		"Disable automatic Windows logon");
-	setOption(request_.get(), WINHTTP_OPTION_REJECT_USERPWD_IN_URL, TRUE, "Reject URL credentials");
+	DWORD autoLogonPolicy{WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH};
+
+	if (!::WinHttpSetOption(request_.get(), WINHTTP_OPTION_AUTOLOGON_POLICY, &autoLogonPolicy, sizeof(autoLogonPolicy))) {
+		throwWindowsError("Disable automatic Windows logon");
+	}
+
+	BOOL rejectUrlCredentials{TRUE};
+
+	if (!::WinHttpSetOption(request_.get(), WINHTTP_OPTION_REJECT_USERPWD_IN_URL,
+		&rejectUrlCredentials, sizeof(rejectUrlCredentials))) {
+		throwWindowsError("Reject URL credentials");
+	}
 
 	auto context{reinterpret_cast<DWORD_PTR>(this)};
 

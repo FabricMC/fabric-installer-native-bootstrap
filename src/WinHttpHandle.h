@@ -21,10 +21,4 @@ namespace http {
 		throw std::system_error(static_cast<int>(error), std::system_category(),
 			std::format("{} (Windows error {})", operation, error));
 	}
-
-	inline void setOption(HINTERNET handle, DWORD option, DWORD value, std::string_view operation) {
-		if (!::WinHttpSetOption(handle, option, &value, sizeof(value))) {
-			throwWindowsError(operation);
-		}
-	}
 }

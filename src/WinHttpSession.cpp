@@ -41,13 +41,24 @@ http::WinHttpSession::WinHttpSession(std::chrono::milliseconds timeout, const st
 			throwWindowsError("Set WinHTTP TLS protocols", error);
 		}
 
-		setOption(session, WINHTTP_OPTION_SECURE_PROTOCOLS, WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2,
-			"Set WinHTTP TLS 1.2");
+		protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+
+		if (!::WinHttpSetOption(session, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof(protocols))) {
+			throwWindowsError("Set WinHTTP TLS 1.2");
+		}
 	}
 
-	setOption(session, WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP,
-		"Require HTTPS redirects");
-	setOption(session, WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS, 5, "Limit HTTP redirects");
+	DWORD redirectPolicy{WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP};
+
+	if (!::WinHttpSetOption(session, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof(redirectPolicy))) {
+		throwWindowsError("Require HTTPS redirects");
+	}
+
+	DWORD redirectLimit{5};
+
+	if (!::WinHttpSetOption(session, WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS, &redirectLimit, sizeof(redirectLimit))) {
+		throwWindowsError("Limit HTTP redirects");
+	}
 
 	if (!std::in_range<int>(timeout.count())) {
 		throw std::out_of_range("WinHTTP timeout does not fit in a signed integer in milliseconds");
