@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: cmake -S . -B build/${{ matrix.platform }} -G "Visual Studio 18 2026" -A ${{ matrix.platform }}
       - run: cmake --build build/${{ matrix.platform }} --config ${{ matrix.configuration }}
+      - run: cmake --build build/${{ matrix.platform }} --config ${{ matrix.configuration }} --target run-tests
       - uses: actions/upload-artifact@v6
         with:
           name: Artifacts ${{ matrix.platform }} ${{ matrix.configuration }}
