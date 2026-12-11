@@ -25,6 +25,15 @@ namespace {
 	}
 }
 
+std::weak_ordering HttpClient::Proxy::operator<=>(const Proxy& other) const noexcept {
+	if (const auto order{port <=> other.port}; order != 0) {
+		return order;
+	}
+
+	const auto order{::CompareStringOrdinal(address.c_str(), -1, other.address.c_str(), -1, TRUE)};
+	return order ? order <=> CSTR_EQUAL : address <=> other.address;
+}
+
 HttpClient::Response HttpClient::request(const RequestOptions& options) const {
 	http::throwIfStopped(options.stop);
 

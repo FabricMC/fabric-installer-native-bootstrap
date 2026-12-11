@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <generator>
@@ -16,6 +17,8 @@ public:
 	struct Proxy {
 		std::wstring address;
 		std::uint16_t port{};
+
+		std::weak_ordering operator<=>(const Proxy& other) const noexcept;
 	};
 
 	struct RequestOptions {
