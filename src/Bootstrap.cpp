@@ -113,30 +113,28 @@ std::generator<std::filesystem::path> Bootstrap::findJavaCandidates(Architecture
 
 	logger.log(L"Failed to launch using Java from the Minecraft Launcher");
 
-	if constexpr (!SEARCH_SYSTEM_JAVA) {
-		co_return;
-	}
+	if constexpr (SEARCH_SYSTEM_JAVA) {
+		// Check %JAVA_HOME% for system java
+		if (auto javaHome = systemHelper.getEnvVar(L"JAVA_HOME"); javaHome) {
+			logger.log(L"JAVA_HOME = ", javaHome.value());
+			co_yield std::filesystem::path{*javaHome} / L"bin" / L"javaw.exe";
+		}
+		else {
+			logger.log("Could not find JAVA_HOME env var");
+		}
 
-	// Check %JAVA_HOME% for system java
-	if (auto javaHome = systemHelper.getEnvVar(L"JAVA_HOME"); javaHome) {
-		logger.log(L"JAVA_HOME = ", javaHome.value());
-		co_yield std::filesystem::path{*javaHome} / L"bin" / L"javaw.exe";
-	}
-	else {
-		logger.log("Could not find JAVA_HOME env var");
-	}
+		logger.log("Trying Java from the system path");
+		if (auto searchPath = systemHelper.getEnvVar(L"PATH")) {
+			for (const auto entry : *searchPath | std::views::split(L';')) {
+				std::wstring_view directory{entry.begin(), entry.end()};
+				if (directory.size() >= 2 && directory.front() == L'"' && directory.back() == L'"') {
+					directory.remove_prefix(1);
+					directory.remove_suffix(1);
+				}
 
-	logger.log("Trying Java from the system path");
-	if (auto searchPath = systemHelper.getEnvVar(L"PATH")) {
-		for (const auto entry : *searchPath | std::views::split(L';')) {
-			std::wstring_view directory{entry.begin(), entry.end()};
-			if (directory.size() >= 2 && directory.front() == L'"' && directory.back() == L'"') {
-				directory.remove_prefix(1);
-				directory.remove_suffix(1);
-			}
-
-			if (const std::filesystem::path path{directory}; path.is_absolute()) {
-				co_yield path / L"javaw.exe";
+				if (const std::filesystem::path path{directory}; path.is_absolute()) {
+					co_yield path / L"javaw.exe";
+				}
 			}
 		}
 	}
