@@ -1,6 +1,6 @@
 #include "Bootstrap.h"
 #include "ErrorDialog.h"
-#include "JdkDownloader.h"
+#include "RuntimeManager.h"
 
 #include <array>
 #include <exception>
@@ -18,13 +18,8 @@ namespace {
 	constexpr std::wstring_view UWP_PACKAGE_NAME = L"Microsoft.4297127D64EC6_8wekyb3d8bbwe";
 
 	// Find these here: https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json
-	constexpr std::array<std::wstring_view, 6> JAVA_NAMES = {
+	constexpr std::array<std::wstring_view, 1> JAVA_NAMES = {
 		L"java-runtime-epsilon", // Java 25
-		L"java-runtime-delta", // Java 21.0.2
-		L"java-runtime-gamma", // Java 17.0.8
-		L"java-runtime-beta", // Java 17.0.1
-		L"java-runtime-alpha", // Java 16
-		L"jre-legacy", // Java 8
 	};
 
 	constexpr std::span<const std::wstring_view> getJavaRuntimeOrder(Architecture::Value hostArch) {
@@ -56,10 +51,16 @@ void Bootstrap::launch() {
 
 	if (const auto localAppData{systemHelper.getEnvVar(L"LOCALAPPDATA")}; localAppData && !localAppData->empty()) {
 		try {
-			(void)JdkDownloader::download(std::filesystem::path{*localAppData} / L".fabric-installer", hostArch, logger);
+			const RuntimeManager runtime{*localAppData, hostArch};
+			const auto java{runtime.javaPath()};
+			if (!systemHelper.fileExists(java) && !runtime.install(logger)) {
+				return; // Cancelled
+			}
+
+			runInstaller(java);
 			return;
 		} catch (const std::exception& error) {
-			logger.log(L"Could not download the JDK:");
+			logger.log(L"Could not prepare or launch Java:");
 			logger.log(error.what());
 		}
 	} else {
@@ -172,15 +173,18 @@ bool Bootstrap::attemptLaunch(const std::filesystem::path& candidatePath) {
 
 	logger.log(L"Found valid Java path (" + path + L")");
 
+	runInstaller(candidatePath);
+	return true;
+}
+
+void Bootstrap::runInstaller(const std::filesystem::path& java) {
 	const auto bootstrapPath = systemHelper.getBootstrapPath();
 	const auto installer = systemHelper.createProcess(
-		candidatePath, {L"-jar", bootstrapPath.native(), L"-fabricInstallerBootstrap", L"true"});
+		java, {L"-jar", bootstrapPath.native(), L"-fabricInstallerBootstrap", L"true"});
 	if (!installer) {
 		throw std::system_error(installer.error(), "Failed to run the Fabric Installer");
 	}
 	if (*installer != 0) {
 		throw std::runtime_error(std::format("Installer returned exit code {}", *installer));
 	}
-
-	return true;
 }

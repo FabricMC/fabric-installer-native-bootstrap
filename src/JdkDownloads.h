@@ -18,18 +18,17 @@ namespace JdkDownloads {
 		L"maven3.fabricmc.net",
 	};
 
-	// Replace the placeholder Maven paths and fill in the checksums after publishing.
 	inline constexpr Download x64{
-		.path = L"/net/fabricmc/fabric-installer-runtime/placeholder/fabric-installer-runtime-placeholder-windows-x64.zip",
+		.path = L"/net/fabricmc/fabric-installer-native-bootstrap/runtime/25.0.5.1-1/runtime-windows-x64.7z",
 		.hosts = mavenHosts,
-		.fileName = L"fabric-installer-runtime-windows-x64.zip",
-		.sha256 = {},
+		.fileName = L"runtime-25.0.5.1-1-windows-x64.7z",
+		.sha256 = "9d12ef374b6ae25c62a6a5e2ec7099300bffbde27b92d56c966bbae025ddc789",
 	};
 
 	inline constexpr Download arm64{
-		.path = L"/net/fabricmc/fabric-installer-runtime/placeholder/fabric-installer-runtime-placeholder-windows-arm64.zip",
+		.path = L"/net/fabricmc/fabric-installer-native-bootstrap/runtime/25.0.5.1-1/runtime-windows-arm64.7z",
 		.hosts = mavenHosts,
-		.fileName = L"fabric-installer-runtime-windows-arm64.zip",
-		.sha256 = {},
+		.fileName = L"runtime-25.0.5.1-1-windows-arm64.7z",
+		.sha256 = "64689353ae4e5b1433d2b706d2931c5416715f203d94d4cd9ae1f0087a709afb",
 	};
 }

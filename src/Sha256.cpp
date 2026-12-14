@@ -16,7 +16,7 @@ Sha256::Sha256() {
 }
 
 void Sha256::update(std::span<const std::byte> bytes) {
-	if (bytes.size() > (std::numeric_limits<ULONG>::max)()) {
+	if (bytes.size() > std::numeric_limits<ULONG>::max()) {
 		throw Error("SHA-256 input chunk is too large");
 	}
 

@@ -1,13 +1,18 @@
 #pragma once
 
-#include "Architecture.h"
+#include "JdkDownloads.h"
 
 #include <filesystem>
+#include <functional>
+#include <optional>
+#include <stop_token>
 
 class Logger;
 
 class JdkDownloader {
 public:
-	[[nodiscard]] static std::filesystem::path download(const std::filesystem::path& directory,
-		Architecture::Value hostArch, Logger& logger);
+	using Progress = std::function<void(std::optional<int>)>;
+
+	static void download(const JdkDownloads::Download& download,
+		const std::filesystem::path& destination, Logger& logger, const Progress& progress, std::stop_token stop);
 };
