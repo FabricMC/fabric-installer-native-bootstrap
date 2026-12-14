@@ -1,0 +1,39 @@
+name: Fabric Installer JRE
+on: [push]
+
+permissions: {}
+
+env:
+  JDK_VERSION: '25.0.5.1-1'
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            jdk_arch: x64
+            runner: windows-2025
+          - arch: arm64
+            jdk_arch: aarch64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Download Microsoft OpenJDK
+        run: |
+          Invoke-WebRequest "https://aka.ms/download-jdk/microsoft-jdk-$env:JDK_VERSION-windows-${{ matrix.jdk_arch }}.zip" -OutFile jdk.zip
+          Expand-Archive jdk.zip -DestinationPath jdk
+      - name: Build JRE
+        run: |
+          $jdk = (Get-ChildItem jdk -Directory).FullName
+          & "$jdk/bin/jlink.exe" --module-path "$jdk/jmods" --add-modules java.desktop --strip-debug --no-man-pages --no-header-files --compress=zip-0 --output jre
+      - name: Compress JRE
+        run: |
+          $sevenZip = "$env:ProgramFiles/7-Zip/7z.exe"
+          if (!(Test-Path $sevenZip)) { choco install 7zip.install -y }
+          & $sevenZip a -t7z -m0=lzma2 -mx=9 -md=128m -mfb=273 -ms=on runtime-windows-${{ matrix.arch }}.7z ./jre/*
+      - uses: actions/upload-artifact@v7
+        with:
+          path: runtime-windows-${{ matrix.arch }}.7z
+          archive: false
+          if-no-files-found: error
