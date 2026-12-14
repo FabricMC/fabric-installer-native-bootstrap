@@ -26,7 +26,7 @@ jobs:
       - name: Build JRE
         run: |
           $jdk = (Get-ChildItem jdk -Directory).FullName
-          & "$jdk/bin/jlink.exe" --module-path "$jdk/jmods" --add-modules java.desktop --strip-debug --no-man-pages --no-header-files --compress=zip-0 --output jre
+          & "$jdk/bin/jlink.exe" --module-path "$jdk/jmods" --add-modules java.desktop,jdk.crypto.mscapi --strip-debug --no-man-pages --no-header-files --compress=zip-0 --output jre
       - name: Compress JRE
         run: |
           $sevenZip = "$env:ProgramFiles/7-Zip/7z.exe"
