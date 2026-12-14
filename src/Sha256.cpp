@@ -1,8 +1,6 @@
 #include "Sha256.h"
 
 #include <array>
-#include <format>
-#include <iterator>
 #include <limits>
 
 void Sha256::HandleTraits::close(value_type handle) noexcept {
@@ -38,8 +36,10 @@ std::string Sha256::finishHex() {
 	std::string hex{};
 	hex.reserve(digest.size() * 2);
 
+	constexpr char digits[]{"0123456789abcdef"};
 	for (const auto byte : digest) {
-		std::format_to(std::back_inserter(hex), "{:02x}", byte);
+		hex.push_back(digits[byte >> 4]);
+		hex.push_back(digits[byte & 0x0f]);
 	}
 
 	return hex;

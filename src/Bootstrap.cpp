@@ -1,10 +1,10 @@
 #include "Bootstrap.h"
+#include "Concat.h"
 #include "ErrorDialog.h"
 #include "RuntimeManager.h"
 
 #include <array>
 #include <exception>
-#include <format>
 #include <ranges>
 #include <span>
 #include <string_view>
@@ -16,6 +16,7 @@ namespace {
 	constexpr std::wstring_view MC_LAUNCH_REG_KEY = L"InstallLocation";
 
 	constexpr std::wstring_view UWP_PACKAGE_NAME = L"Microsoft.4297127D64EC6_8wekyb3d8bbwe";
+	constexpr bool SEARCH_SYSTEM_JAVA = false;
 
 	// Find these here: https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json
 	constexpr std::array<std::wstring_view, 1> JAVA_NAMES = {
@@ -41,7 +42,7 @@ Bootstrap::Bootstrap(ISystemHelper& systemHelper, Logger& logger) : systemHelper
 
 void Bootstrap::launch() {
 	const auto hostArch{systemHelper.getHostArchitecture()};
-	logger.log(L"Host architecture: " + Architecture::AsString(hostArch));
+	logger.log(L"Host architecture: ", Architecture::AsString(hostArch));
 
 	for (const auto& candidate : findJavaCandidates(hostArch)) {
 		if (attemptLaunch(candidate)) {
@@ -89,7 +90,7 @@ std::generator<std::filesystem::path> Bootstrap::findJavaCandidates(Architecture
 			installPath /= L"Minecraft Launcher";
 		}
 
-		logger.log(L"Minecraft launcher installation path: " + installPath.native());
+		logger.log(L"Minecraft launcher installation path: ", installPath.native());
 
 		co_yield std::ranges::elements_of{getMinecraftJavaPaths(installPath, hostArch)};
 	}
@@ -103,7 +104,7 @@ std::generator<std::filesystem::path> Bootstrap::findJavaCandidates(Architecture
 			co_yield std::ranges::elements_of{getMinecraftJavaPaths(launcherPath, hostArch)};
 		}
 		else { 
-			logger.log(L"Did not find Minecraft UWP at " + launcherPath.native());
+			logger.log(L"Did not find Minecraft UWP at ", launcherPath.native());
 		}
 	}
 	else {
@@ -112,9 +113,13 @@ std::generator<std::filesystem::path> Bootstrap::findJavaCandidates(Architecture
 
 	logger.log(L"Failed to launch using Java from the Minecraft Launcher");
 
+	if constexpr (!SEARCH_SYSTEM_JAVA) {
+		co_return;
+	}
+
 	// Check %JAVA_HOME% for system java
 	if (auto javaHome = systemHelper.getEnvVar(L"JAVA_HOME"); javaHome) {
-		logger.log(L"JAVA_HOME = " + javaHome.value());
+		logger.log(L"JAVA_HOME = ", javaHome.value());
 		co_yield std::filesystem::path{*javaHome} / L"bin" / L"javaw.exe";
 	}
 	else {
@@ -142,7 +147,7 @@ std::generator<std::filesystem::path> Bootstrap::getMinecraftJavaPaths(
 	for (const auto javaName : getJavaRuntimeOrder(hostArch)) {
 		for (const auto& name : JAVA_NAMES) {
 			auto path = launcherDirectory / L"runtime" / name / javaName / name / L"bin" / L"javaw.exe";
-			logger.log(L"Adding possible java path: " + path.native());
+			logger.log(L"Adding possible java path: ", path.native());
 			co_yield std::move(path);
 		}
 	}
@@ -156,22 +161,22 @@ void Bootstrap::showErrorMessage() {
 bool Bootstrap::attemptLaunch(const std::filesystem::path& candidatePath) {
 	const auto& path = candidatePath.native();
 	if (!systemHelper.fileExists(candidatePath)) {
-		logger.log(L"Java path (" + path + L") does not exist");
+		logger.log(L"Java path (", path, L") does not exist");
 		return false;
 	}
 
-	logger.log(L"Testing for valid java at (" + path + L")");
+	logger.log(L"Testing for valid java at (", path, L")");
 	const auto probe = systemHelper.createProcess(candidatePath, {L"-version"});
 	if (!probe) {
-		logger.log(std::format(L"Failed to run Java at {} (Windows error {})", path, probe.error().value()));
+		logger.log(L"Failed to run Java at ", path, L" (Windows error ", probe.error().value(), L")");
 		return false;
 	}
 	if (*probe != 0) {
-		logger.log(std::format(L"Java at {} returned exit code {}", path, *probe));
+		logger.log(L"Java at ", path, L" returned exit code ", *probe);
 		return false;
 	}
 
-	logger.log(L"Found valid Java path (" + path + L")");
+	logger.log(L"Found valid Java path (", path, L")");
 
 	runInstaller(candidatePath);
 	return true;
@@ -185,6 +190,6 @@ void Bootstrap::runInstaller(const std::filesystem::path& java) {
 		throw std::system_error(installer.error(), "Failed to run the Fabric Installer");
 	}
 	if (*installer != 0) {
-		throw std::runtime_error(std::format("Installer returned exit code {}", *installer));
+		throw std::runtime_error(text::concat("Installer returned exit code ", *installer));
 	}
 }

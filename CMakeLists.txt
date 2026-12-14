@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 3.25)
-project(fabric-installer-native-bootstrap LANGUAGES C CXX RC)
+
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS gradle.properties)
+file(STRINGS gradle.properties version_line REGEX "^version=")
+if(NOT version_line MATCHES "^version=([0-9]+[.][0-9]+[.][0-9]+)$")
+    message(FATAL_ERROR "Expected version=major.minor.patch in gradle.properties")
+endif()
+project(fabric-installer-native-bootstrap VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX RC)
+
+foreach(part IN ITEMS ${PROJECT_VERSION_MAJOR} ${PROJECT_VERSION_MINOR} ${PROJECT_VERSION_PATCH})
+    if(part GREATER 65535 OR part MATCHES "^0[0-9]")
+        message(FATAL_ERROR "Windows version components must be 0-65535 without leading zeros")
+    endif()
+endforeach()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "The bootstrap requires an x64 or ARM64 build.")
@@ -53,10 +65,15 @@ add_library(bootstrap-core STATIC ${bootstrap_sources})
 target_include_directories(bootstrap-core PUBLIC src)
 target_link_libraries(bootstrap-core PRIVATE seven-zip bcrypt comctl32 userenv winhttp)
 
+set(WINDOWS_VERSION "${PROJECT_VERSION}.0")
+string(REPLACE "." "," WINDOWS_VERSION_COMMA "${WINDOWS_VERSION}")
+configure_file(${PROJECT_NAME}.rc ${PROJECT_NAME}.rc @ONLY)
+configure_file(${PROJECT_NAME}.manifest ${PROJECT_NAME}.manifest @ONLY)
+
 add_executable(${PROJECT_NAME} WIN32
     src/main.cpp
-    fabric-installer-native-bootstrap.rc
-    fabric-installer-native-bootstrap.manifest
+    "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.rc"
+    "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.manifest"
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE bootstrap-core)
 

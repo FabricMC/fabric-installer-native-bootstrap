@@ -1,5 +1,6 @@
 #include "SystemHelper.h"
 #include "raii.h"
+#include "Win32Error.h"
 
 #include <chrono>
 #include <ShlObj.h>
@@ -43,10 +44,6 @@ namespace {
 		}
 		commandLine.append(2 * backslashes, L'\\');
 		commandLine += L'"';
-	}
-
-	std::unexpected<std::error_code> lastProcessError() {
-		return std::unexpected(std::error_code{static_cast<int>(::GetLastError()), std::system_category()});
 	}
 }
 
@@ -133,19 +130,19 @@ std::expected<DWORD, std::error_code> SystemHelper::createProcess(
 		nullptr,
 		&info,
 		&processInfo)) {
-		return lastProcessError();
+		return std::unexpected(windowsErrorCode());
 	}
 
 	const Win32Handle process{processInfo.hProcess};
 	Win32Handle thread{processInfo.hThread};
 	thread.reset();
 	if (::WaitForSingleObject(process.get(), INFINITE) != WAIT_OBJECT_0) {
-		return lastProcessError();
+		return std::unexpected(windowsErrorCode());
 	}
 
 	DWORD exitCode{};
 	if (!::GetExitCodeProcess(process.get(), &exitCode)) {
-		return lastProcessError();
+		return std::unexpected(windowsErrorCode());
 	}
 	return exitCode;
 }
@@ -165,8 +162,7 @@ std::filesystem::path SystemHelper::getBootstrapPath() const {
 	for (;;) {
 		const auto length = ::GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
 		if (length == 0) {
-			const auto error = static_cast<int>(::GetLastError());
-			throw std::system_error(error, std::system_category(), "GetModuleFileNameW");
+			throwWindowsError("GetModuleFileNameW");
 		}
 		if (length < buffer.size()) {
 			buffer.resize(length);
@@ -177,15 +173,18 @@ std::filesystem::path SystemHelper::getBootstrapPath() const {
 }
 
 std::filesystem::path SystemHelper::getTempDir() const {
-	std::wstring tempDir;
-	tempDir.resize_and_overwrite(MAX_PATH + 1, [](wchar_t* buffer, size_t capacity) noexcept -> size_t {
-		const auto length = ::GetTempPathW(static_cast<DWORD>(capacity), buffer);
-		return length < capacity ? length : 0;
-	});
-	if (tempDir.empty()) {
-		throw std::runtime_error("Failed to get temp path");
+	std::wstring buffer(MAX_PATH, L'\0');
+	for (;;) {
+		const auto length = ::GetTempPathW(static_cast<DWORD>(buffer.size()), buffer.data());
+		if (length == 0) {
+			throwWindowsError("GetTempPathW");
+		}
+		if (length < buffer.size()) {
+			buffer.resize(length);
+			return std::filesystem::path{std::move(buffer)};
+		}
+		buffer.resize(length + 1);
 	}
-	return std::filesystem::path{std::move(tempDir)};
 }
 
 // https://devblogs.microsoft.com/oldnewthing/20220209-00/?p=106239
@@ -198,7 +197,7 @@ Architecture::Value SystemHelper::getHostArchitecture() const {
 	const auto kernel32Handle = ::GetModuleHandle(TEXT("kernel32.dll"));
 
 	if (kernel32Handle == NULL) {
-		throw std::runtime_error("Failed to get kernel32.dll handle, irreversible global collapse imminent!");
+		throwWindowsError("GetModuleHandleW(kernel32.dll)");
 	}
 
 	// IsWow64Process2 was added in Windows 10 1709 
@@ -238,12 +237,12 @@ int64_t SystemHelper::getEpochTime() const {
 void SystemHelper::refreshEnvironment() {
 	Win32Handle token;
 	if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, token.put())) {
-		throw std::runtime_error("RefreshEnvironment: OpenProcessToken failed");
+		throwWindowsError("OpenProcessToken");
 	}
 
 	RAII<EnvironmentBlockTraits> environment;
 	if (!::CreateEnvironmentBlock(environment.put(), token.get(), FALSE)) {
-		throw std::runtime_error("RefreshEnvironment: CreateEnvironmentBlock failed");
+		throwWindowsError("CreateEnvironmentBlock");
 	}
 	::SetLastError(0);
 

@@ -1,6 +1,7 @@
 #include "WinHttpRequest.h"
+#include "Concat.h"
+#include "Win32Error.h"
 
-#include <format>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -171,7 +172,7 @@ std::optional<std::uint64_t> http::WinHttpRequest::receive() {
 	}
 
 	if (status != HTTP_STATUS_OK) {
-		throw std::runtime_error(std::format("Download failed with HTTP status {}", status));
+		throw std::runtime_error(text::concat("Download failed with HTTP status ", status));
 	}
 
 	std::uint64_t contentLength{};

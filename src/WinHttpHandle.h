@@ -2,9 +2,6 @@
 
 #include "raii.h"
 
-#include <format>
-#include <string_view>
-#include <system_error>
 #include <winhttp.h>
 
 namespace http {
@@ -16,9 +13,4 @@ namespace http {
 	};
 
 	using InternetHandle = RAII<InternetHandleTraits>;
-
-	[[noreturn]] inline void throwWindowsError(std::string_view operation, DWORD error = ::GetLastError()) {
-		throw std::system_error(static_cast<int>(error), std::system_category(),
-			std::format("{} (Windows error {})", operation, error));
-	}
 }

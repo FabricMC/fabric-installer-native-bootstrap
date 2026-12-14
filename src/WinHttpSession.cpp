@@ -1,6 +1,7 @@
 #include "WinHttpSession.h"
+#include "Concat.h"
+#include "Win32Error.h"
 
-#include <format>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -15,8 +16,8 @@ namespace {
 			const auto& address{proxy->address};
 			// Bracket bare IPv6 addresses when appending the port.
 			endpoint = address.contains(L':') && !address.starts_with(L'[')
-				? std::format(L"[{}]:{}", address, proxy->port)
-				: std::format(L"{}:{}", address, proxy->port);
+				? text::concat(L"[", address, L"]:", proxy->port)
+				: text::concat(address, L":", proxy->port);
 		}
 
 		return http::InternetHandle{::WinHttpOpen(L"Fabric Installer", accessType,

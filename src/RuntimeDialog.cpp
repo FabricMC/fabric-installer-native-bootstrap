@@ -28,7 +28,7 @@ namespace {
 			const auto style{::GetWindowLongPtrW(dialog, GWL_EXSTYLE)};
 			::SetWindowLongPtrW(dialog, GWL_EXSTYLE, (style & ~(WS_EX_DLGMODALFRAME | WS_EX_TOOLWINDOW)) | WS_EX_APPWINDOW);
 
-			const auto icon{::LoadIconW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ICON1))};
+			const auto icon{::LoadIconW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON))};
 			if (icon) {
 				::SendMessageW(dialog, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
 				::SendMessageW(dialog, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
@@ -89,7 +89,7 @@ bool RuntimeDialog::run(const std::function<void(std::stop_token)>& install) {
 		.dwFlags = TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CALLBACK_TIMER,
 		.dwCommonButtons = TDCBF_CANCEL_BUTTON,
 		.pszWindowTitle = L"Fabric Installer",
-		.pszMainIcon = MAKEINTRESOURCEW(IDI_ICON1),
+		.pszMainIcon = MAKEINTRESOURCEW(IDI_APP_ICON),
 		.pszMainInstruction = L"Downloading Java",
 		.pszContent = L"Downloading the Java runtime for Fabric Installer.",
 		.pfCallback = updateDialog,

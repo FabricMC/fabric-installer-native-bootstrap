@@ -3,8 +3,8 @@
 #include "Logger.h"
 #include "RuntimeDialog.h"
 #include "SevenZip.h"
+#include "Win32Writer.h"
 
-#include <fstream>
 #include <iterator>
 #include <stdexcept>
 #include <system_error>
@@ -34,13 +34,8 @@ namespace {
 		}
 
 		std::filesystem::create_directories(path.parent_path());
-		std::ofstream file;
-		file.exceptions(std::ios::failbit | std::ios::badbit);
-		file.open(path, std::ios::binary | std::ios::noreplace);
-		if (!entry.data.empty()) {
-			file.write(reinterpret_cast<const char*>(entry.data.data()), static_cast<std::streamsize>(entry.data.size()));
-		}
-		file.close();
+		Win32Writer file{path, Win32Writer::Mode::createNew};
+		file.write(entry.data);
 	}
 
 	struct StagingDirectory {
@@ -111,5 +106,5 @@ void RuntimeManager::prepare(Logger& logger, RuntimeDialog& dialog, std::stop_to
 	if (error && !std::filesystem::is_regular_file(javaPath())) {
 		throw std::system_error(error, "Could not install Java runtime");
 	}
-	logger.log(L"Installed Java runtime at " + runtime.native());
+	logger.log(L"Installed Java runtime at ", runtime.native());
 }

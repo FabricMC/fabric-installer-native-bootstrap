@@ -1,5 +1,6 @@
 #include "WinHttpProxyResolver.h"
 #include "WinHttpHandle.h"
+#include "Win32Error.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -35,13 +36,13 @@ namespace {
 	public:
 		explicit ProxyLookup(HINTERNET session) {
 			if (const auto error{::WinHttpCreateProxyResolver(session, resolver_.put())}; error != ERROR_SUCCESS) {
-				http::throwWindowsError("WinHttpCreateProxyResolver", error);
+				throwWindowsError("WinHttpCreateProxyResolver", error);
 			}
 
 			auto context{reinterpret_cast<DWORD_PTR>(this)};
 
 			if (!::WinHttpSetOption(resolver_.get(), WINHTTP_OPTION_CONTEXT_VALUE, &context, sizeof(context))) {
-				http::throwWindowsError("Set WinHTTP resolver context");
+				throwWindowsError("Set WinHTTP resolver context");
 			}
 		}
 

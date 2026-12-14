@@ -3,8 +3,6 @@ plugins {
 	id 'maven-publish'
 }
 
-version = "0.7.0"
-
 def ENV = System.getenv()
 
 publishing {
@@ -12,7 +10,6 @@ publishing {
 		maven(MavenPublication) {
 			groupId "net.fabricmc.fabric-installer-native-bootstrap"
 			artifactId "windows-x64"
-			version project.version
 
 			artifact (file("${projectDir}/build/x64/Release/fabric-installer-native-bootstrap.exe")) {
 				classifier = null

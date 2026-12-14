@@ -1,5 +1,7 @@
 #include "SevenZip.h"
+#include "Concat.h"
 #include "raii.h"
+#include "Win32Error.h"
 
 #include <7z.h>
 #include <7zAlloc.h>
@@ -7,12 +9,10 @@
 #include <7zFile.h>
 
 #include <algorithm>
-#include <format>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 namespace {
@@ -36,7 +36,7 @@ namespace {
 
 	void checkResult(SRes result, std::string_view operation) {
 		if (result != SZ_OK) {
-			throw std::runtime_error(std::format("{} (7-Zip error {})", operation, result));
+			throw std::runtime_error(text::concat(operation, " (7-Zip error ", result, ")"));
 		}
 	}
 
@@ -88,7 +88,7 @@ std::generator<const SevenZip::Entry&> SevenZip::entries(std::filesystem::path a
 	const auto error{InFile_OpenW(&source.file, archive.c_str())};
 
 	if (error) {
-		throw std::system_error(static_cast<int>(error), std::system_category(), "Could not open 7-Zip archive");
+		throwWindowsError("Could not open 7-Zip archive", error);
 	}
 
 	const Win32Handle file{source.file.handle};

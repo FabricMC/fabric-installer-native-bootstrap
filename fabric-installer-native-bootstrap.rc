@@ -1,77 +1,20 @@
-// Microsoft Visual C++ generated resource script.
-//
-#include "src/resource.h"
+#include <winres.h>
+#include "resource.h"
 
-#define APSTUDIO_READONLY_SYMBOLS
-/////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 2 resource.
-//
-#include "winres.h"
-
-/////////////////////////////////////////////////////////////////////////////
-#undef APSTUDIO_READONLY_SYMBOLS
-
-/////////////////////////////////////////////////////////////////////////////
-// English (United States) resources
-
-#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
-LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
-#pragma code_page(1252)
-
-#ifdef APSTUDIO_INVOKED
-/////////////////////////////////////////////////////////////////////////////
-//
-// TEXTINCLUDE
-//
-
-1 TEXTINCLUDE 
-BEGIN
-    "resource.h\0"
-END
-
-2 TEXTINCLUDE 
-BEGIN
-    "#include ""winres.h""\r\n"
-    "\0"
-END
-
-3 TEXTINCLUDE 
-BEGIN
-    "\r\n"
-    "\0"
-END
-
-#endif    // APSTUDIO_INVOKED
-
-
-/////////////////////////////////////////////////////////////////////////////
-//
-// Icon
-//
-
-// Icon with lowest ID value placed first to ensure application icon
-// remains consistent on all systems.
-IDI_ICON1               ICON                    "icon.ico"
-
-
-/////////////////////////////////////////////////////////////////////////////
-//
-// Version
-//
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_UK
+IDI_APP_ICON ICON "@CMAKE_CURRENT_SOURCE_DIR@/icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,1
- PRODUCTVERSION 1,0,0,1
- FILEFLAGSMASK 0x3fL
+FILEVERSION @WINDOWS_VERSION_COMMA@
+PRODUCTVERSION @WINDOWS_VERSION_COMMA@
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 #ifdef _DEBUG
- FILEFLAGS 0x1L
+FILEFLAGS VS_FF_DEBUG
 #else
- FILEFLAGS 0x0L
+FILEFLAGS 0
 #endif
- FILEOS 0x40004L
- FILETYPE 0x1L
- FILESUBTYPE 0x0L
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -79,12 +22,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Fabric Team"
             VALUE "FileDescription", "Fabric Installer"
-            VALUE "FileVersion", "1.0.0.1"
-            VALUE "InternalName", "fabric-i.exe"
-            VALUE "LegalCopyright", "Copyright (C) 2022"
-            VALUE "OriginalFilename", "fabric-installer-native-bootstrap.exe"
+            VALUE "FileVersion", "@WINDOWS_VERSION@"
+            VALUE "InternalName", "@PROJECT_NAME@"
+            VALUE "LegalCopyright", "Copyright (C) 2022-2026 Fabric Team"
+            VALUE "OriginalFilename", "@PROJECT_NAME@.exe"
             VALUE "ProductName", "Fabric Installer"
-            VALUE "ProductVersion", "1.0.0.1"
+            VALUE "ProductVersion", "@WINDOWS_VERSION@"
         END
     END
     BLOCK "VarFileInfo"
@@ -92,19 +35,3 @@ BEGIN
         VALUE "Translation", 0x809, 1200
     END
 END
-
-#endif    // English (United States) resources
-/////////////////////////////////////////////////////////////////////////////
-
-
-
-#ifndef APSTUDIO_INVOKED
-/////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 3 resource.
-//
-
-
-/////////////////////////////////////////////////////////////////////////////
-#endif    // not APSTUDIO_INVOKED
-
