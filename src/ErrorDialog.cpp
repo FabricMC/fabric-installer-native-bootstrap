@@ -27,6 +27,31 @@ namespace ErrorDialog {
 		}
 	}
 
+	bool confirmElevation(bool elevationKnown) {
+		constexpr TASKDIALOG_BUTTON buttons[]{
+			{IDCANCEL, L"Close installer"},
+			{IDYES, L"Continue anyway"},
+		};
+		const TASKDIALOGCONFIG config{
+			.cbSize = sizeof(TASKDIALOGCONFIG),
+			.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT,
+			.pszWindowTitle = ERROR_TITLE.data(),
+			.pszMainIcon = TD_WARNING_ICON,
+			.pszMainInstruction = elevationKnown
+				? L"Fabric Installer is running as administrator"
+				: L"Fabric Installer could not check for administrator privileges",
+			.pszContent = L"Fabric Installer does not need administrator privileges. Running it as administrator "
+				L"could put your computer at risk.\n\n"
+				L"We recommend closing the installer and reopening it normally.",
+			.cButtons = ARRAYSIZE(buttons),
+			.pButtons = buttons,
+			.nDefaultButton = IDCANCEL,
+		};
+
+		int button{};
+		return SUCCEEDED(::TaskDialogIndirect(&config, &button, nullptr, nullptr)) && button == IDYES;
+	}
+
 	void showErrorDialog() {
 		::TASKDIALOGCONFIG config{
 			.cbSize = sizeof(::TASKDIALOGCONFIG),

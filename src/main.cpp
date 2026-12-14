@@ -1,4 +1,5 @@
 #include "Bootstrap.h"
+#include "ErrorDialog.h"
 #include "SystemHelper.h"
 #include "Logger.h"
 
@@ -13,6 +14,13 @@ _Use_decl_annotations_ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevI
 
 	// Restrict the default DLL search path to the Windows system directory.
 	::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+	TOKEN_ELEVATION elevation{};
+	DWORD size{};
+	const bool checked = ::GetTokenInformation(GetCurrentProcessToken(), TokenElevation, &elevation, sizeof(elevation), &size);
+	if ((!checked || elevation.TokenIsElevated) && !ErrorDialog::confirmElevation(checked)) {
+		return 0;
+	}
 
 	// https://docs.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heapsetinformation
 	::HeapSetInformation(::GetProcessHeap(), HeapEnableTerminationOnCorruption, NULL, 0);
