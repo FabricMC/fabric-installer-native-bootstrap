@@ -17,6 +17,15 @@ jobs:
           path: |
             build/x64/Release/fabric-installer-native-bootstrap.exe
             build/x64/Release/fabric-installer-native-bootstrap.pdb
+      - name: Install Maven SFTP host key
+        env:
+          MAVEN_SFTP_HOST_KEY: ${{ secrets.MAVEN_SFTP_HOST_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:MAVEN_SFTP_HOST_KEY)) {
+            throw 'Set the MAVEN_SFTP_HOST_KEY Actions secret'
+          }
+          New-Item -ItemType Directory -Force "$HOME/.ssh" | Out-Null
+          Add-Content -LiteralPath "$HOME/.ssh/known_hosts" -Value $env:MAVEN_SFTP_HOST_KEY -Encoding utf8NoBOM
       - run: gradle publish --stacktrace
         env:
           MAVEN_URL: ${{ secrets.MAVEN_URL }}
