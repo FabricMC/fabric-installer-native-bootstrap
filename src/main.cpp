@@ -15,10 +15,11 @@ _Use_decl_annotations_ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevI
 	// Restrict the default DLL search path to the Windows system directory.
 	::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
 
-	TOKEN_ELEVATION elevation{};
+	TOKEN_ELEVATION_TYPE elevationType{};
 	DWORD size{};
-	const bool checked = ::GetTokenInformation(GetCurrentProcessToken(), TokenElevation, &elevation, sizeof(elevation), &size);
-	if ((!checked || elevation.TokenIsElevated) && !ErrorDialog::confirmElevation(checked)) {
+	const bool checked = ::GetTokenInformation(GetCurrentProcessToken(), TokenElevationType,
+		&elevationType, sizeof(elevationType), &size);
+	if ((!checked || elevationType == TokenElevationTypeFull) && !ErrorDialog::confirmElevation(checked)) {
 		return 0;
 	}
 
